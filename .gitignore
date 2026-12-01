@@ -5,3 +5,4 @@
 build/
 coverage/
 pubspec.lock
+/matte-example.png

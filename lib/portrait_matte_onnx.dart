@@ -16,6 +16,7 @@ export 'portrait_pixels.dart'
 
 /// Interface for a reusable portrait matting session.
 abstract interface class PortraitMatteEngine {
+  /// Opens the model and replaces any previously initialized session.
   Future<void> initialize(MattingModelSpec spec);
 
   /// Predicts alpha after an optional clockwise quarter-turn of the
@@ -24,6 +25,8 @@ abstract interface class PortraitMatteEngine {
     Uint8List imageBytes, {
     int clockwiseQuarterTurns = 0,
   });
+
+  /// Encodes a PNG over the chosen solid color using a source-aligned matte.
   Future<Uint8List> compositeBackground({
     required Uint8List sourceImageBytes,
     required MatteResult matte,
@@ -31,11 +34,17 @@ abstract interface class PortraitMatteEngine {
     bool decontaminateEdges = true,
     double featherRadiusPx = .5,
   });
+
+  /// Releases the current model session.
   Future<void> dispose();
 }
 
+/// ONNX Runtime implementation of [PortraitMatteEngine].
 class OnnxPortraitMatteEngine implements PortraitMatteEngine {
+  /// Creates an engine with an optional custom pixel work dispatcher.
   OnnxPortraitMatteEngine({this.pixels});
+
+  /// Custom dispatcher for preprocessing and compositing, if supplied.
   final PixelDispatcher? pixels;
   _Model? _model;
   late MattingModelSpec _spec;
@@ -224,17 +233,27 @@ class _Model {
 
 /// Points in the decoded image, with the two eyes ordered left to right as seen.
 class PortraitFace {
+  /// Creates a detection in decoded pixel coordinates.
   const PortraitFace({
     required this.bounds,
     required this.leftEye,
     required this.rightEye,
     required this.lightingImbalance,
   });
+
+  /// Detected face rectangle in decoded pixel coordinates.
   final Rect bounds;
-  final Offset leftEye, rightEye;
+
+  /// Center of the eye on the viewer's left.
+  final Offset leftEye;
+
+  /// Center of the eye on the viewer's right.
+  final Offset rightEye;
 
   /// Absolute left-to-right mean luminance difference on a scale of 0–1.
   final double lightingImbalance;
+
+  /// Angle of the eye line in degrees, positive clockwise.
   double get rollDegrees =>
       math.atan2(rightEye.dy - leftEye.dy, rightEye.dx - leftEye.dx) *
       180 /
@@ -244,16 +263,23 @@ class PortraitFace {
 /// The upright model view of a face and its transform back to the
 /// EXIF-normalized source. Coordinates are measured from image edges.
 class OrientedPortraitFace {
+  /// Describes an upright detection in a source rotated by zero to three turns.
   const OrientedPortraitFace(
     this.face,
     this.clockwiseQuarterTurns,
     this.sourceSize,
   );
 
+  /// Face geometry in the upright model view.
   final PortraitFace face;
+
+  /// Number of clockwise quarter-turns from the source to the upright view.
   final int clockwiseQuarterTurns;
+
+  /// Decoded source dimensions before applying the detected turn.
   final Size sourceSize;
 
+  /// Maps a point from the upright view to the EXIF-normalized source.
   Offset sourcePoint(Offset point) => switch (clockwiseQuarterTurns) {
     1 => Offset(point.dy, sourceSize.height - point.dx),
     2 => Offset(sourceSize.width - point.dx, sourceSize.height - point.dy),
@@ -261,14 +287,20 @@ class OrientedPortraitFace {
     _ => point,
   };
 
+  /// Viewer-left eye from the upright face, mapped back to the source.
   Offset get leftEye => sourcePoint(face.leftEye);
+
+  /// Viewer-right eye from the upright face, mapped back to the source.
   Offset get rightEye => sourcePoint(face.rightEye);
 }
 
 /// BlazeFace short-range detector. Returns null unless exactly one face is found.
 class BlazeFaceDetector {
+  /// Creates a detector backed by a short-range BlazeFace ONNX asset.
   BlazeFaceDetector(String assetPath, {this.pixels})
     : _model = _Model(assetPath);
+
+  /// Custom dispatcher for model input preparation, if supplied.
   final PixelDispatcher? pixels;
   final _Model _model;
   static const _input = MattingModelSpec(
@@ -278,6 +310,7 @@ class BlazeFaceDetector {
     channelStd: [.5, .5, .5],
   );
 
+  /// Detects a single face after EXIF normalization, without trying rotations.
   Future<PortraitFace?> detect(Uint8List bytes) async {
     final (tensor, geometry) = await _tensor(bytes, _input, pixels);
     return (await _infer(tensor, geometry))?.face;
@@ -326,6 +359,7 @@ class BlazeFaceDetector {
     return _readFace(tensor, geometry, data);
   }
 
+  /// Releases the face detector's ONNX session.
   Future<void> dispose() => _model.dispose();
 }
 

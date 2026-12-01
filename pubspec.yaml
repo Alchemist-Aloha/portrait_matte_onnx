@@ -1,8 +1,13 @@
 name: portrait_matte_onnx
-description: Offline ONNX portrait matting and facial alignment for Flutter.
+description: On-device portrait matting, background compositing, and facial orientation detection using ONNX models in Flutter.
 version: 0.1.0
 repository: https://github.com/Alchemist-Aloha/portrait_matte_onnx
 issue_tracker: https://github.com/Alchemist-Aloha/portrait_matte_onnx/issues
+topics:
+  - onnx
+  - image-matting
+  - face-detection
+  - portrait
 environment:
   sdk: '>=3.12.0 <4.0.0'
   flutter: '>=3.44.0'

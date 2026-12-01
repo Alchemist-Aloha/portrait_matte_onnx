@@ -115,6 +115,7 @@ _Geometry _geometry(List data) => (
 
 /// Model asset, input side length, and RGB normalization for NCHW tensors.
 class MattingModelSpec {
+  /// Describes the asset path and normalization required by an ONNX export.
   const MattingModelSpec({
     required this.modelPath,
     required this.inputSize,
@@ -123,6 +124,7 @@ class MattingModelSpec {
     this.normalizeOutput = false,
   });
 
+  /// Uses the 512-pixel photographic MODNet input and normalization.
   factory MattingModelSpec.modnetPhotographic(String assetPath) =>
       MattingModelSpec(
         modelPath: assetPath,
@@ -131,6 +133,7 @@ class MattingModelSpec {
         channelStd: const [.5, .5, .5],
       );
 
+  /// Uses the 320-pixel U2-Net Lite input and normalization.
   factory MattingModelSpec.u2NetLite(String assetPath) => MattingModelSpec(
     modelPath: assetPath,
     inputSize: 320,
@@ -139,22 +142,42 @@ class MattingModelSpec {
     normalizeOutput: true,
   );
 
+  /// Flutter asset path for the ONNX model.
   final String modelPath;
+
+  /// Width and height of the square model input tensor.
   final int inputSize;
-  final List<double> channelMean, channelStd;
+
+  /// Mean subtracted from each red, green, and blue input channel.
+  final List<double> channelMean;
+
+  /// Standard deviation used to scale each RGB channel after subtracting its mean.
+  final List<double> channelStd;
+
+  /// Whether to scale the model output between its minimum and maximum.
   final bool normalizeOutput;
 }
 
 /// Row-major 8-bit alpha at the decoded input's orientation and dimensions.
 class MatteResult {
+  /// Creates a source-aligned alpha mask with its inference duration.
   const MatteResult({
     required this.width,
     required this.height,
     required this.alphaChannel,
     required this.inferenceTime,
   });
-  final int width, height;
+
+  /// Number of pixels in each row of the mask.
+  final int width;
+
+  /// Number of rows in the mask.
+  final int height;
+
+  /// One byte per source pixel in row-major order, from 0 to 255.
   final Uint8List alphaChannel;
+
+  /// Time spent executing the model and reading its output.
   final Duration inferenceTime;
 }
 
